@@ -1,7 +1,7 @@
 {
 	"name": "flexsyscz/localization",
 	"description": "Localization support for PHP (Nette) web applications.",
-	"keywords": ["flexsyscz", "date", "time", "date-time"],
+	"keywords": ["flexsyscz", "nette", "localization", "translation", "translator", "i18n", "neon"],
 	"homepage": "https://www.flexsys.cz",
 	"license": ["BSD-3-Clause", "GPL-2.0-only", "GPL-3.0-only"],
 	"authors": [
