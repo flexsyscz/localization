@@ -15,7 +15,15 @@ done
 
 - Jedna verze: `/opt/homebrew/opt/php@8.1/bin/php vendor/bin/tester -p /opt/homebrew/opt/php@8.1/bin/php tests -s`
 - PHPStan (level 9): `/opt/homebrew/opt/php@8.4/bin/php vendor/bin/phpstan analyse`
-- Coding standard: `/opt/homebrew/opt/php@8.4/bin/php vendor/bin/ecs check src --preset php81` (na PHP 8.1 php-cs-fixer padá na `iterator_to_array()`)
+- Coding standard (DressCode, preset nette): `./check-cs.sh` (kontrola) a `./fix-cs.sh` (oprava). Další argumenty jdou do DressCode (cesta, `--diff`, `--fix-risky=…`).
+
+### DressCode
+
+- [DressCode](https://dresscode.run) (`dresscode/dresscode ^1.4`) nahradil opuštěný `nette/coding-standard`. Není závislostí projektu. Konfigurace je v `dresscode.neon` (v gitu): preset `nette`, cesty `src` a `tests`.
+- Běží jen na PHP 8.4+, proto má vlastní prostředí v `temp/dresscode` (`/temp` je v `.gitignore`). Skripty ho při prvním spuštění založí přes `composer create-project` pod brew `php@8.4`. Aktualizace: smazat `temp/dresscode`.
+- Cílovou verzi kódu čte z `require.php` v `composer.json` (PHP 8.1).
+- `check-cs.sh` a `fix-cs.sh` jsou převzaté z `flexsyscz/file-system`. Jsou to lokální POSIX sh skripty, ignorované globálním `~/.gitignore`.
+- Exit kód: 0 čisto, 1 nálezy, 2 chyba souboru, 3 chyba konfigurace nebo příkazu. Riskantní opravy se nedělají automaticky (`--fix-risky=<rozhodnutí>` po posouzení). `dresscode explain <klíč>` vysvětlí pravidlo.
 - Composer spouštět přes PHP 8.1 (nejnižší podporovaná verze), aby se nenainstalovaly závislosti vyžadující vyšší PHP: `/opt/homebrew/opt/php@8.1/bin/php $(which composer) …`
 
 ## Struktura
@@ -43,8 +51,7 @@ Autoload je `classmap` (po přidání třídy spustit `composer dump-autoload`).
 
 ## Známé problémy prostředí
 
-- `nette/coding-standard` je abandoned (náhradou je `dresscode/dresscode`).
-- ECS hlásí starší stylové prohřešky (`Nette/braces_position` u konstruktorů, v `Repository` i další). Zatím neopraveno.
+- DressCode hlásí 81 prohřešků ve 24 souborech (hlavně `declare(strict_types=1)` na řádku s `<?php`, víceřádkové argumenty, prázdná těla konstruktorů, zbytečné phpDoc). `fix-cs.sh` jich opraví všechny kromě 3. Jedna riskantní oprava: chybějící `strict_types` v `tests/bootstrap.php`. Zatím neopraveno.
 - Zbývající `@phpstan-ignore-line` (`Translator`, `TranslatorNamespace`, `Repository`) souvisí s ukládáním jazyka jako stringu a zmizí s přechodem na enum (krok 3).
 
 ## Rozhodnutí a stav práce

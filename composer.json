@@ -21,8 +21,7 @@
 	},
 	"require-dev": {
 		"nette/tester": "^2.5",
-		"phpstan/phpstan-nette": "^2.0",
-		"nette/coding-standard": "^3.3"
+		"phpstan/phpstan-nette": "^2.0"
 	},
 	"autoload": {
 		"classmap": ["src/"]
@@ -35,11 +34,6 @@
 	"extra": {
 		"branch-alias": {
 			"dev-master": "2.0-dev"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"dealerdirect/phpcodesniffer-composer-installer": true
 		}
 	}
 }
