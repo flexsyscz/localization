@@ -8,6 +8,7 @@ use Flexsyscz\FileSystem\Directories\AppDirectory;
 use Flexsyscz\FileSystem\Directories\DocumentRoot;
 use Flexsyscz\Localization;
 use Flexsyscz\Localization\Translations\Configurator;
+use Nette\Utils\FileSystem;
 use Tester\Assert;
 use Tester\TestCase;
 use Tests\Resources\SupportedLanguages;
@@ -36,9 +37,7 @@ class TranslatedComponentTest extends TestCase
 	public function setUp(): void
 	{
 		$this->logDir = __DIR__ . '/../log/' . getmypid();
-		if(!is_dir($this->logDir)) {
-			@mkdir($this->logDir);
-		}
+		FileSystem::createDir($this->logDir);
 
 		$documentRoot = new DocumentRoot(__DIR__ . '/../../');
 		$appDir = new AppDirectory( __DIR__ . '/../../', $documentRoot);
@@ -55,11 +54,7 @@ class TranslatedComponentTest extends TestCase
 
 	public function tearDown(): void
 	{
-		@unlink($this->logDir . '/info.log');
-		@unlink($this->logDir . '/error.log');
-		@unlink($this->logDir . '/translations.log');
-
-		@rmdir($this->logDir);
+		FileSystem::delete($this->logDir);
 	}
 
 
