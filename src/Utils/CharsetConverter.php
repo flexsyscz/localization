@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization;
 
@@ -11,9 +9,6 @@ class CharsetConverter
 {
 	/**
 	 * @param string|array<string> $input
-	 * @param string $charsetFrom
-	 * @param string $charsetTo
-	 * @param bool $transliteration
 	 * @return false|string|array<false|string>
 	 */
 	public static function convert(
@@ -21,7 +16,8 @@ class CharsetConverter
 		string $charsetFrom = 'utf-8',
 		string $charsetTo = 'windows-1250',
 		bool $transliteration = true,
-	): string|array|false {
+	): string|array|false
+	{
 		self::validateCharset($charsetFrom);
 		self::validateCharset($charsetTo);
 
@@ -40,7 +36,7 @@ class CharsetConverter
 	private static function validateCharset(string $charset): void
 	{
 		// validated by iconv itself, which performs the conversion (mbstring does not know e.g. windows-1250)
-		if ($charset === '' || @iconv($charset, $charset, '') === false) {
+		if ($charset === '' || @iconv($charset, $charset, '') === false) { // @ - unknown charset is converted to exception
 			throw new InvalidCharsetException("Invalid charset: $charset");
 		}
 	}

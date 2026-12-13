@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Translations;
 
@@ -10,7 +8,8 @@ use Attribute;
 #[Attribute]
 class NamespaceAttribute
 {
-	public function __construct(public readonly string $name)
-	{
+	public function __construct(
+		public readonly string $name,
+	) {
 	}
 }

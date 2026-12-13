@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Translations;
 
@@ -34,8 +32,7 @@ class Translator implements Localization\Translator
 		private readonly Configurator $configurator,
 		private readonly Repository $repository,
 		private readonly Logger $logger,
-	)
-	{
+	) {
 		$this->namespace = $this->configurator->defaultNamespace;
 		$this->language = (string) $this->configurator->defaultLanguage->value;
 
@@ -47,7 +44,11 @@ class Translator implements Localization\Translator
 	{
 		$dictionary = $this->repository->getBy($this->namespace, $language);
 		if (!$dictionary) {
-			throw new InvalidDictionaryException(sprintf("Dictionary with language '%s' in namespace '%s' not found.", $language->value, $this->namespace));
+			throw new InvalidDictionaryException(sprintf(
+				"Dictionary with language '%s' in namespace '%s' not found.",
+				$language->value,
+				$this->namespace,
+			));
 		}
 
 		$this->fallback = $fallback && $fallback !== $language ? (string) $fallback->value : null;
@@ -70,7 +71,6 @@ class Translator implements Localization\Translator
 	/**
 	 * @param string|\Stringable $message
 	 * @param mixed ...$parameters
-	 * @return string
 	 */
 	public function translate($message, ...$parameters): string
 	{
@@ -95,7 +95,11 @@ class Translator implements Localization\Translator
 						$this->setDictionary($dictionary);
 						$this->logger->log(sprintf("Dictionary '%s' has been set as primary.", $dictionary->filePath));
 					} else {
-						$this->logger->log(sprintf("Dictionary with language '%s' in namespace '%s' not found.", $this->language, $namespace));
+						$this->logger->log(sprintf(
+							"Dictionary with language '%s' in namespace '%s' not found.",
+							$this->language,
+							$namespace,
+						));
 					}
 				}
 				$translation = $this->dictionary->getByNodes($nodes, $parameters);
@@ -104,7 +108,12 @@ class Translator implements Localization\Translator
 					if ($dictionary) {
 						$translation = $dictionary->getByNodes($nodes, $parameters);
 						if ($translation !== null) {
-							$this->logger->log(sprintf("Translation '%s' not found in primary dictionary '%s' but found in fallback dictionary '%s'", $message, $this->dictionary->filePath, $dictionary->filePath));
+							$this->logger->log(sprintf(
+								"Translation '%s' not found in primary dictionary '%s' but found in fallback dictionary '%s'",
+								$message,
+								$this->dictionary->filePath,
+								$dictionary->filePath,
+							));
 						}
 					}
 				}

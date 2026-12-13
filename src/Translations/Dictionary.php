@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Translations;
 
@@ -21,8 +19,7 @@ class Dictionary
 		public readonly string $namespace,
 		public readonly string $language,
 		public readonly string $filePath,
-	)
-	{
+	) {
 	}
 
 
@@ -42,7 +39,6 @@ class Dictionary
 	 * @param array<string> $nodes
 	 * @param array<string|int|mixed> $parameters
 	 * @param array<mixed>|null $entryPoint
-	 * @return string|null
 	 */
 	public function getByNodes(array $nodes, array $parameters, ?array $entryPoint = null): ?string
 	{
@@ -109,13 +105,17 @@ class Dictionary
 
 		foreach ($parameters as $parameter) {
 			if ($parameter !== null && !is_scalar($parameter) && !$parameter instanceof \Stringable) {
-				throw new InvalidNodeValueException(sprintf("Unable to format '%s': parameter of type %s is not supported.", $template, get_debug_type($parameter)));
+				throw new InvalidNodeValueException(sprintf(
+					"Unable to format '%s': parameter of type %s is not supported.",
+					$template,
+					get_debug_type($parameter),
+				));
 			}
 		}
 
 		try {
 			return sprintf((string) $template, ...$parameters);
-		} catch (\ValueError | \ArgumentCountError $e) {
+		} catch (\ValueError|\ArgumentCountError $e) {
 			throw new InvalidNodeValueException(sprintf("Unable to format '%s': %s", $template, $e->getMessage()), previous: $e);
 		}
 	}

@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Bridges\LocalizationTracy;
 
@@ -15,8 +13,7 @@ class TranslationPanel implements IBarPanel
 	public function __construct(
 		private readonly Translator $translator,
 		private readonly Repository $repository,
-	)
-	{
+	) {
 	}
 
 

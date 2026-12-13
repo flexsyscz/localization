@@ -1,13 +1,11 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Translations;
 
 
 interface SupportedLanguages extends \BackedEnum
 {
-	public function getShortCode(): string;
+	function getShortCode(): string;
 
-	public function getDescription(): string;
+	function getDescription(): string;
 }

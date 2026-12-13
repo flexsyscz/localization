@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Translations;
 
@@ -20,8 +18,10 @@ class Repository
 	private array $map = [];
 
 
-	public function __construct(private readonly Configurator $configurator, private readonly Logger $logger)
-	{
+	public function __construct(
+		private readonly Configurator $configurator,
+		private readonly Logger $logger,
+	) {
 	}
 
 
@@ -94,10 +94,17 @@ class Repository
 								if (file_exists($import)) {
 									unset($content[$key]);
 
-									$key = (string)(preg_replace($importMask, '', $key));
+									$key = (string) (preg_replace($importMask, '', $key));
 									$content[$key] = Neon::decode(FileSystem::read($import));
 
-									$this->logger->log(sprintf("Dictionary '%s' with language '%s' imported as key '%s' in namespace '%s'.", $this->normalizePath($filePath), $language, $key, $namespace));
+									$this->logger->log(sprintf(
+										"Dictionary '%s' with language '%s' imported as key '%s' in namespace '%s'.",
+										$this->normalizePath($filePath),
+										$language,
+										$key,
+										$namespace,
+									));
+
 								} else {
 									throw new InvalidImportFile(sprintf("File '%s' not found.", $import));
 								}
@@ -108,7 +115,12 @@ class Repository
 					}
 
 					$this->map[$namespace][$language] = $dictionary->setData($content); // @phpstan-ignore-line
-					$this->logger->log(sprintf("Dictionary '%s' with language '%s' in namespace '%s' has been added.", $this->normalizePath($filePath), $language, $namespace));
+					$this->logger->log(sprintf(
+						"Dictionary '%s' with language '%s' in namespace '%s' has been added.",
+						$this->normalizePath($filePath),
+						$language,
+						$namespace,
+					));
 
 				} catch (InvalidArgumentException $e) {
 					$this->logger->log($e);

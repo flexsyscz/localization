@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Translations;
 
@@ -11,8 +9,7 @@ final class TranslatorNamespaceFactory
 		private readonly Configurator $configurator,
 		private readonly Translator $translator,
 		private readonly Repository $repository,
-	)
-	{
+	) {
 	}
 
 

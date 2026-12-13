@@ -1,6 +1,4 @@
-<?php
-
-declare(strict_types=1);
+<?php declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Translations;
 
@@ -22,14 +20,17 @@ final class TranslatorNamespace implements Localization\Translator
 	/**
 	 * @param string|\Stringable $message
 	 * @param mixed ...$parameters
-	 * @return string
 	 */
 	public function translate($message, ...$parameters): string
 	{
 		if ($this->translator->namespace !== $this->namespace) {
 			$dictionary = $this->repository->getBy($this->namespace, $this->configurator->defaultLanguage::tryFrom($this->translator->language)); // @phpstan-ignore-line
 			if (!$dictionary) {
-				throw new InvalidStateException(sprintf("Dictionary with language '%s' in namespace '%s' not found.", $this->translator->language, $this->namespace));
+				throw new InvalidStateException(sprintf(
+					"Dictionary with language '%s' in namespace '%s' not found.",
+					$this->translator->language,
+					$this->namespace,
+				));
 			}
 
 			$this->translator->setDictionary($dictionary);
