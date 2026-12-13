@@ -65,11 +65,12 @@ class Repository
 			throw new InvalidDictionaryException(sprintf("Unable to read items from directory '%s'.", $path));
 		}
 
-		$this->map[$namespace] = [];
+		// the namespace is registered only when all its dictionaries are loaded
+		$dictionaries = [];
 		foreach ($items as $item) {
 			$language = (string) (preg_replace('#\.neon$#', '', $item));
-			if ($this->configurator->defaultLanguage::tryFrom($language)) {
-				$filePath = $path . DIRECTORY_SEPARATOR . $item;
+			$filePath = $path . DIRECTORY_SEPARATOR . $item;
+			if ($this->configurator->getLanguage($language) && is_file($filePath)) {
 				$this->logger->log(sprintf("Language '%s' accepted in '%s'.", $language, $this->normalizePath($filePath)));
 
 				try {
@@ -114,7 +115,7 @@ class Repository
 						}
 					}
 
-					$this->map[$namespace][$language] = $dictionary->setData($content); // @phpstan-ignore-line
+					$dictionaries[$language] = $dictionary->setData($content);
 					$this->logger->log(sprintf(
 						"Dictionary '%s' with language '%s' in namespace '%s' has been added.",
 						$this->normalizePath($filePath),
@@ -128,6 +129,7 @@ class Repository
 			}
 		}
 
+		$this->map[$namespace] = $dictionaries;
 		return $this;
 	}
 

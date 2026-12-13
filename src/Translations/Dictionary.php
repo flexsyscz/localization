@@ -10,7 +10,7 @@ class Dictionary
 {
 	private int $followings = 0;
 
-	/** @var array<array<string|int|float>|string|int|float> */
+	/** @var array<mixed> */
 	private array $data = [];
 
 
@@ -24,7 +24,7 @@ class Dictionary
 
 
 	/**
-	 * @param array<array<string|int|float>|string|int|float> $data
+	 * @param array<mixed> $data
 	 * @return $this
 	 */
 	public function setData(array $data): self

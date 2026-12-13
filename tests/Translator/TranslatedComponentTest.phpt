@@ -11,6 +11,9 @@ use Flexsyscz\Localization\Translations\Configurator;
 use Tester\Assert;
 use Tester\TestCase;
 use Tests\Resources\SupportedLanguages;
+use Tests\Resources\NamedTestComponent;
+use Tests\Resources\SkippingTestComponent;
+use Tests\Resources\StrictTestComponent;
 use Tests\Resources\TestComponent;
 use Tracy\Logger;
 
@@ -94,7 +97,58 @@ class TranslatedComponentTest extends TestCase
 
 			Assert::same('!customNS.message', $test->ns('message'));
 			Assert::same('Testovací zpráva z injektované komponenty.', $test->translate('message', true));
+
+			// the component does not switch the namespace of the shared translator
+			Assert::same('myComponent', $this->translator->getNamespace());
+			Assert::same('ahoj', $this->translator->translate('hello'));
 		}
+	}
+
+
+	public function testComponentWithoutLanguageSet(): void
+	{
+		$test = new TestComponent();
+		$test->injectTranslator($this->createFactory());
+
+		Assert::same('Testovací zpráva z injektované komponenty.', $test->print());
+		Assert::same('default', $this->translator->getNamespace());
+	}
+
+
+	public function testNamedNamespaceArgument(): void
+	{
+		$test = new NamedTestComponent();
+		$test->injectTranslator($this->createFactory());
+
+		Assert::same('namedNS', $test->ns());
+		Assert::true($this->repository->has('namedNS'));
+		Assert::same('Testovací zpráva z injektované komponenty.', $test->print());
+	}
+
+
+	public function testSkipInvalidNamespace(): void
+	{
+		$factory = $this->createFactory();
+		(new SkippingTestComponent)->injectTranslator($factory);
+		Assert::noError(fn() => (new SkippingTestComponent)->injectTranslator($factory));
+
+		(new StrictTestComponent)->injectTranslator($factory);
+		Assert::exception(
+			fn() => (new StrictTestComponent)->injectTranslator($factory),
+			Localization\Exceptions\InvalidNamespaceException::class,
+		);
+
+		(new TestComponent)->injectTranslator($factory);
+		Assert::exception(
+			fn() => (new TestComponent)->injectTranslator($factory),
+			Localization\Exceptions\InvalidNamespaceException::class,
+		);
+	}
+
+
+	private function createFactory(): Localization\Translations\TranslatorNamespaceFactory
+	{
+		return new Localization\Translations\TranslatorNamespaceFactory($this->configurator, $this->translator, $this->repository);
 	}
 }
 

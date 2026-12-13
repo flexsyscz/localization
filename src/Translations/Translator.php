@@ -10,22 +10,29 @@ use Nette\SmartObject;
 
 
 /**
- * @property-read string 	            $namespace
- * @property-read string 	            $language
- * @property-read string	            $delimiter
- * @property-read array<string|mixed> 	$debugger
+ * Translates messages in its namespace and language. A forced namespace (`!namespace.key`) and
+ * TranslatorNamespace::translate() affect only the single translation, never the state of the translator.
+ *
+ * @property-read string $namespace
+ * @property-read string $language
+ * @property-read string $delimiter
+ * @property-read array<string|mixed> $debugger
  */
 class Translator implements Localization\Translator
 {
 	use SmartObject;
 
+	private const ForcedNamespaceSymbol = '!';
+
 	private string $namespace;
-	private string $language;
-	private Dictionary $dictionary;
-	private ?string $fallback = null;
+	private SupportedLanguages $language;
+	private ?SupportedLanguages $fallback = null;
+
+	/** dictionary given by setDictionary(), it takes precedence over the repository for its namespace and language */
+	private ?Dictionary $dictionary = null;
 
 	/** @var array<string|mixed> */
-	private array $debugger;
+	private array $debugger = [];
 
 
 	public function __construct(
@@ -34,9 +41,7 @@ class Translator implements Localization\Translator
 		private readonly Logger $logger,
 	) {
 		$this->namespace = $this->configurator->defaultNamespace;
-		$this->language = (string) $this->configurator->defaultLanguage->value;
-
-		$this->debugger = [];
+		$this->language = $this->configurator->defaultLanguage;
 	}
 
 
@@ -51,7 +56,7 @@ class Translator implements Localization\Translator
 			));
 		}
 
-		$this->fallback = $fallback && $fallback !== $language ? (string) $fallback->value : null;
+		$this->fallback = $fallback && $fallback !== $language ? $fallback : null;
 		$this->setDictionary($dictionary);
 
 		return $this;
@@ -60,9 +65,18 @@ class Translator implements Localization\Translator
 
 	public function setDictionary(Dictionary $dictionary): self
 	{
+		$language = $this->configurator->getLanguage($dictionary->language);
+		if (!$language) {
+			throw new InvalidDictionaryException(sprintf(
+				"Language '%s' of dictionary '%s' is not supported.",
+				$dictionary->language,
+				$dictionary->filePath,
+			));
+		}
+
 		$this->dictionary = $dictionary;
 		$this->namespace = $dictionary->namespace;
-		$this->language = $dictionary->language;
+		$this->language = $language;
 
 		return $this;
 	}
@@ -74,12 +88,26 @@ class Translator implements Localization\Translator
 	 */
 	public function translate($message, ...$parameters): string
 	{
-		if (!isset($this->dictionary)) {
-			throw new InvalidDictionaryException('Dictionary is not set.');
-		}
+		return $this->translateIn($this->namespace, $message, ...$parameters);
+	}
 
+
+	/**
+	 * Translates the message in the given namespace without changing the namespace of the translator.
+	 */
+	public function translateIn(string $namespace, string|\Stringable $message, mixed ...$parameters): string
+	{
 		if ($message instanceof HtmlStringable) {
 			return (string) $message;
+		}
+
+		$dictionary = $this->getDictionary($namespace);
+		if (!$dictionary) {
+			throw new InvalidDictionaryException(sprintf(
+				"Dictionary with language '%s' in namespace '%s' not found.",
+				$this->language->value,
+				$namespace,
+			));
 		}
 
 		$message = (string) $message;
@@ -87,40 +115,24 @@ class Translator implements Localization\Translator
 		if ($message !== '') {
 			try {
 				$nodes = explode($this->configurator->delimiter, $message);
-				$forcedNsMask = '#^!#';
-				if (preg_match($forcedNsMask, current($nodes))) {
-					$namespace = (string) (preg_replace($forcedNsMask, '', array_shift($nodes)));
-					$dictionary = $this->repository->getBy($namespace, $this->configurator->defaultLanguage::tryFrom($this->language)); // @phpstan-ignore-line
-					if ($dictionary) {
-						$this->setDictionary($dictionary);
-						$this->logger->log(sprintf("Dictionary '%s' has been set as primary.", $dictionary->filePath));
+				if (str_starts_with($nodes[0], self::ForcedNamespaceSymbol)) {
+					$forcedNamespace = substr((string) array_shift($nodes), strlen(self::ForcedNamespaceSymbol));
+					$forcedDictionary = $this->getDictionary($forcedNamespace);
+					if ($forcedDictionary) {
+						$dictionary = $forcedDictionary;
 					} else {
 						$this->logger->log(sprintf(
 							"Dictionary with language '%s' in namespace '%s' not found.",
-							$this->language,
-							$namespace,
+							$this->language->value,
+							$forcedNamespace,
 						));
-					}
-				}
-				$translation = $this->dictionary->getByNodes($nodes, $parameters);
-				if ($translation === null && $this->fallback !== null) {
-					$dictionary = $this->repository->getBy($this->namespace, $this->configurator->defaultLanguage::tryFrom($this->fallback)); // @phpstan-ignore-line
-					if ($dictionary) {
-						$translation = $dictionary->getByNodes($nodes, $parameters);
-						if ($translation !== null) {
-							$this->logger->log(sprintf(
-								"Translation '%s' not found in primary dictionary '%s' but found in fallback dictionary '%s'",
-								$message,
-								$this->dictionary->filePath,
-								$dictionary->filePath,
-							));
-						}
+						$nodes = null;
 					}
 				}
 
+				$translation = $nodes !== null ? $this->lookup($dictionary, $nodes, $parameters) : null;
 				if ($translation === null) {
-					$this->logger->log(sprintf("Translation '%s' not found in dictionary '%s'", $message, $this->dictionary->filePath));
-					$translation = $message;
+					$this->logger->log(sprintf("Translation '%s' not found in dictionary '%s'", $message, $dictionary->filePath));
 				}
 
 			} catch (InvalidArgumentException $e) {
@@ -129,23 +141,7 @@ class Translator implements Localization\Translator
 		}
 
 		if ($this->configurator->debugMode) {
-			$backtrace = [];
-			foreach (debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT, 5) as $level) {
-				if (isset($level['file'])) {
-					$backtrace[] = $this->repository->normalizePath($level['file']);
-				}
-			}
-
-			$this->debugger[] = [
-				'message' => $message,
-				'translation' => $translation,
-				'backtrace' => array_reverse($backtrace),
-				'dictionary' => [
-					'namespace' => $this->dictionary->namespace,
-					'language' => $this->dictionary->language,
-					'filePath' => $this->dictionary->filePath,
-				],
-			];
+			$this->debug($message, $translation, $dictionary);
 		}
 
 		return $translation ?? $message;
@@ -160,7 +156,19 @@ class Translator implements Localization\Translator
 
 	public function getLanguage(): string
 	{
+		return (string) $this->language->value;
+	}
+
+
+	public function getCurrentLanguage(): SupportedLanguages
+	{
 		return $this->language;
+	}
+
+
+	public function getFallbackLanguage(): ?SupportedLanguages
+	{
+		return $this->fallback;
 	}
 
 
@@ -176,5 +184,67 @@ class Translator implements Localization\Translator
 	public function getDebugger(): array
 	{
 		return $this->debugger;
+	}
+
+
+	private function getDictionary(string $namespace): ?Dictionary
+	{
+		if (
+			$this->dictionary
+			&& $this->dictionary->namespace === $namespace
+			&& $this->dictionary->language === (string) $this->language->value
+		) {
+			return $this->dictionary;
+		}
+
+		return $this->repository->getBy($namespace, $this->language);
+	}
+
+
+	/**
+	 * @param array<string> $nodes
+	 * @param array<mixed> $parameters
+	 */
+	private function lookup(Dictionary $dictionary, array $nodes, array $parameters): ?string
+	{
+		$translation = $dictionary->getByNodes($nodes, $parameters);
+		if ($translation !== null || !$this->fallback) {
+			return $translation;
+		}
+
+		$fallbackDictionary = $this->repository->getBy($dictionary->namespace, $this->fallback);
+		$translation = $fallbackDictionary?->getByNodes($nodes, $parameters);
+		if ($fallbackDictionary && $translation !== null) {
+			$this->logger->log(sprintf(
+				"Translation '%s' not found in primary dictionary '%s' but found in fallback dictionary '%s'",
+				implode($this->configurator->delimiter, $nodes),
+				$dictionary->filePath,
+				$fallbackDictionary->filePath,
+			));
+		}
+
+		return $translation;
+	}
+
+
+	private function debug(string $message, ?string $translation, Dictionary $dictionary): void
+	{
+		$backtrace = [];
+		foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 5) as $level) {
+			if (isset($level['file'])) {
+				$backtrace[] = $this->repository->normalizePath($level['file']);
+			}
+		}
+
+		$this->debugger[] = [
+			'message' => $message,
+			'translation' => $translation,
+			'backtrace' => array_reverse($backtrace),
+			'dictionary' => [
+				'namespace' => $dictionary->namespace,
+				'language' => $dictionary->language,
+				'filePath' => $dictionary->filePath,
+			],
+		];
 	}
 }

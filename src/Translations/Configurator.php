@@ -53,4 +53,14 @@ final class Configurator
 			));
 		}
 	}
+
+
+	/**
+	 * Returns the supported language with the given value, or null.
+	 */
+	public function getLanguage(string $value): ?SupportedLanguages
+	{
+		$language = $this->defaultLanguage::tryFrom($value);
+		return $language instanceof SupportedLanguages ? $language : null;
+	}
 }

@@ -32,8 +32,8 @@ done
   - `Configurator`: konfigurace (výchozí jazyk, oddělovač `.`, placeholder `?`, follow symbol `@`, max. počet odkazů, debug/logging)
   - `Repository`: načítá NEON slovníky do mapy `[namespace][jazyk] => Dictionary`, řeší importy (`+klíč: cesta`, `%appDir%`, `*` = název souboru)
   - `Dictionary`: vyhledávání podle cesty, odkazy (`@a.b.c`), plurály/parametry (`?` jako výchozí klíč), `sprintf`
-  - `Translator`: implementuje `Nette\Localization\Translator`, drží aktuální jazyk/namespace/slovník, fallback jazyk, vynucený namespace `!ns.klíč`
-  - `TranslatorNamespace` (+ `Factory`): translator vázaný na jeden namespace
+  - `Translator`: implementuje `Nette\Localization\Translator`. Drží výchozí namespace, jazyk (enum `SupportedLanguages`) a fallback jazyk, které mění jen `setLanguage()` a `setDictionary()`. Slovník vybírá pro každý překlad zvlášť. Vynucený namespace `!ns.klíč` a `translateIn($namespace, …)` platí jen pro daný překlad, stav nemění.
+  - `TranslatorNamespace` (+ `Factory`): translator vázaný na jeden namespace, volá `Translator::translateIn()`
   - `TranslatedComponent` (trait): `injectTranslator()` načte `translations/` vedle souboru třídy; atributy `NamespaceAttribute` a `SkipInvalidNamespaceAttribute`
   - `SupportedLanguages`: rozhraní pro backed enum jazyků, implementuje ho aplikace
 - `src/Bridges/LocalizationTracy/`: Tracy panel (Latte šablony)
@@ -51,13 +51,13 @@ Autoload je `classmap` (po přidání třídy spustit `composer dump-autoload`).
 
 ## Známé problémy prostředí
 
-- DressCode hlásí 81 prohřešků ve 24 souborech (hlavně `declare(strict_types=1)` na řádku s `<?php`, víceřádkové argumenty, prázdná těla konstruktorů, zbytečné phpDoc). `fix-cs.sh` jich opraví všechny kromě 3. Jedna riskantní oprava: chybějící `strict_types` v `tests/bootstrap.php`. Zatím neopraveno.
-- Zbývající `@phpstan-ignore-line` (`Translator`, `TranslatorNamespace`, `Repository`) souvisí s ukládáním jazyka jako stringu a zmizí s přechodem na enum (krok 3).
 
 ## Rozhodnutí a stav práce
 
 <!-- Sem zapisovat dohodnutá rozhodnutí, plány a postup. Nejnovější nahoře, s datem. -->
 
+- 2026-12-13: Krok 3 hotov bez změny veřejného API (zůstává 2.x): `Translator` už nemění stav při `!ns.` ani při překladu přes `TranslatorNamespace` (nová `translateIn()`), jazyk se drží jako enum (`Configurator::getLanguage()`, `Translator::getCurrentLanguage()`, `getFallbackLanguage()`), chybějící vynucený namespace vrátí klíč, `Repository::add()` registruje namespace až po načtení všech slovníků a přeskočí adresáře, `TranslatedComponent` čte atributy přes `newInstance()` a respektuje `SkipInvalidNamespaceAttribute(false)`. V `src/` není žádný `@phpstan-ignore`. DressCode čistý.
+- Odloženo pro 3.0 (mění API): pořadí parametrů `TranslatedComponent::translate(string, bool, ...)`. Dále zvážit: CLDR plurály, pojmenované parametry, DI extension, PSR-4 autoload, rekurzivní importy, cache načtených slovníků.
 - 2026-12-13: Krok 2 (opravy bez změny API) hotov, regresní testy v `tests/Translator/EdgeCasesTest.phpt` a `tests/Utils/CharsetConverterTest.phpt`. Chování: chyby formátování (`sprintf`, nepodporované parametry) se logují a vrátí se klíč; `Html`/`HtmlStringable` zprávy se nepřekládají, vrací se beze změny; fallback stejný jako primární jazyk se ignoruje; `CharsetConverter` ověřuje kódování přes iconv. Zbývá krok 3 (bezstavový překlad, jazyk jako enum, chyby 2, 12, 14).
 - 2026-12-13: `flexsyscz/file-system` zvýšeno na `^2.2` (opravuje deprecation na PHP 8.4), `composer update` přes PHP 8.1 (mj. tester 2.7.0, phpstan 2.4.0). Testy procházejí na PHP 8.1–8.4.
 - 2026-12-13: Provedena analýza kódu (chyby + návrhy vylepšení). Navržené pořadí: 1) zprovoznit testy (aktualizace dev závislostí), 2) rychlé opravy s regresními testy, 3) bezstavový překlad + jazyk jako enum (pravděpodobně major verze 3.0), 4) DI extension, CLDR plurály, pojmenované parametry. Zatím nic neimplementováno.

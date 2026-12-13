@@ -15,26 +15,20 @@ trait TranslatedComponent
 
 	public function injectTranslator(TranslatorNamespaceFactory $factory): void
 	{
-		$this->reflection = new ReflectionClass($this);
+		$this->reflection ??= new ReflectionClass($this);
 		$dir = dirname((string) ($this->reflection->getFileName())) . DIRECTORY_SEPARATOR . $factory->getTranslationsDirName();
-		if (!file_exists($dir) || !is_dir($dir)) {
+		if (!is_dir($dir)) {
 			throw new InvalidStateException(sprintf("Directory '%s' not found in '%s'.", $factory->getTranslationsDirName(), $dir));
 		}
 
-		$namespace = self::ns();
+		$namespace = $this->ns();
 		$translatorNamespace = $factory->create($namespace);
 
 		try {
 			$translatorNamespace->repository->add($dir, $namespace);
 		} catch (InvalidNamespaceException $e) {
-			$throw = true;
-			foreach ($this->reflection->getAttributes() as $attribute) {
-				if ($attribute->getName() === SkipInvalidNamespaceAttribute::class) {
-					$throw = false;
-				}
-			}
-
-			if ($throw) {
+			$skip = $this->reflection->getAttributes(SkipInvalidNamespaceAttribute::class)[0] ?? null;
+			if (!$skip || !$skip->newInstance()->enabled) {
 				throw $e;
 			}
 		}
@@ -45,17 +39,12 @@ trait TranslatedComponent
 
 	public function ns(?string $name = null): string
 	{
-		$ns = null;
-		foreach ($this->reflection->getAttributes() as $attribute) {
-			if ($attribute->getName() === NamespaceAttribute::class) {
-				$args = $attribute->getArguments();
-				$ns = $args[0] ?? null;
-			}
-		}
+		$this->reflection ??= new ReflectionClass($this);
+		$attribute = $this->reflection->getAttributes(NamespaceAttribute::class)[0] ?? null;
+		$ns = $attribute ? $attribute->newInstance()->name : $this->reflection->getName();
 
-		$ns ??= $this->reflection->getName();
-		return $name
-			? sprintf('!%s%s%s', $ns, $this->translatorNamespace->translator->delimiter, $name)
+		return $name !== null && $name !== ''
+			? sprintf('!%s%s%s', $ns, $this->translatorNamespace->configurator->delimiter, $name)
 			: $ns;
 	}
 

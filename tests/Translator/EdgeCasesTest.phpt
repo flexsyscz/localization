@@ -173,6 +173,68 @@ class EdgeCasesTest extends TestCase
 		Assert::same('Ahoj', $translator->translate($message));
 		Assert::same('<b>hello</b>', $translator->translate(Html::el('b')->setText('hello')));
 	}
+
+
+	public function testForcedNamespaceDoesNotChangeState(): void
+	{
+		$translator = $this->createLoaded();
+		Assert::same('Jiný namespace', $translator->translate('!other.other'));
+		Assert::same('default', $translator->getNamespace());
+		Assert::same('Ahoj', $translator->translate('hello'));
+	}
+
+
+	public function testMissingForcedNamespace(): void
+	{
+		$translator = $this->createLoaded();
+		Assert::same('!missing.hello', $translator->translate('!missing.hello'));
+	}
+
+
+	public function testTranslateIn(): void
+	{
+		$translator = $this->createLoaded();
+		Assert::same('Jiný namespace', $translator->translateIn('other', 'other'));
+		Assert::same('default', $translator->getNamespace());
+
+		$translator->setLanguage(SupportedLanguages::English);
+		Assert::same('Other namespace', $translator->translateIn('other', 'other'));
+		Assert::same(SupportedLanguages::English, $translator->getCurrentLanguage());
+
+		Assert::exception(
+			fn() => $translator->translateIn('missing', 'hello'),
+			Localization\Exceptions\InvalidDictionaryException::class,
+		);
+	}
+
+
+	public function testFallbackInForcedNamespace(): void
+	{
+		$translator = $this->createLoaded();
+		$translator->setLanguage(SupportedLanguages::English, SupportedLanguages::Czech);
+		Assert::same(SupportedLanguages::Czech, $translator->getFallbackLanguage());
+		Assert::same('Jen česky', $translator->translate('onlyCzech'));
+	}
+
+
+	public function testDirectoryNamedAsLanguageIsSkipped(): void
+	{
+		[, $repository] = $this->create();
+		$repository->add(__DIR__ . '/fixtures.edgeCasesOther', 'other');
+		Assert::null($repository->getBy('other', SupportedLanguages::Slovak));
+		Assert::notNull($repository->getBy('other', SupportedLanguages::Czech));
+	}
+
+
+	public function testBrokenDictionaryDoesNotRegisterNamespace(): void
+	{
+		[, $repository] = $this->create();
+		Assert::exception(
+			fn() => $repository->add(__DIR__ . '/fixtures.broken', 'broken'),
+			\Nette\Neon\Exception::class,
+		);
+		Assert::false($repository->has('broken'));
+	}
 }
 
 (new EdgeCasesTest)->run();
