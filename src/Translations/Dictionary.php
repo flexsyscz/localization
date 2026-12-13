@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Flexsyscz\Localization\Translations;
 
-use Flexsyscz\Localization\Exceptions\InvalidConfigParameterException;
 use Flexsyscz\Localization\Exceptions\InvalidNodeValueException;
 use Flexsyscz\Localization\Exceptions\InvalidStateException;
 
@@ -14,7 +13,7 @@ class Dictionary
 	private int $followings = 0;
 
 	/** @var array<array<string|int|float>|string|int|float> */
-	private array $data;
+	private array $data = [];
 
 
 	public function __construct(
@@ -42,59 +41,82 @@ class Dictionary
 	/**
 	 * @param array<string> $nodes
 	 * @param array<string|int|mixed> $parameters
-	 * @param array<array<string|int|float>|string|int|float>|null $entryPoint
+	 * @param array<mixed>|null $entryPoint
 	 * @return string|null
 	 */
 	public function getByNodes(array $nodes, array $parameters, ?array $entryPoint = null): ?string
 	{
-		if ($this->followings <= $this->configurator->maxFollowings) {
-			if (!$entryPoint) {
-				$this->followings = 0;
-				$entryPoint = $this->data;
-			}
-
-			$node = array_shift($nodes);
-			if ($node) {
-				if (isset($entryPoint[$node])) {
-					if (is_array($entryPoint[$node])) {
-						return $this->getByNodes($nodes, $parameters, $entryPoint[$node]);
-					} elseif (is_string($entryPoint[$node])) {
-						$message = $entryPoint[$node];
-						$followMask = "#^{$this->configurator->followSymbol}#";
-						if (preg_match($followMask, $message)) {
-							$this->followings++;
-
-							if ($this->configurator->delimiter === '') {
-								throw new InvalidConfigParameterException('Delimiter must be non-empty string.');
-							}
-
-							$followNodes = explode($this->configurator->delimiter, (string) (preg_replace($followMask, '', $message)));
-							return $this->getByNodes($nodes ? array_merge($followNodes, $nodes) : $followNodes, $parameters, $this->data);
-						}
-
-						return $parameters
-							? (string) (call_user_func_array('sprintf', array_merge([$entryPoint[$node]], $parameters))) // @phpstan-ignore-line
-							: (string) ($entryPoint[$node]);
-
-					} else {
-						throw new InvalidNodeValueException(sprintf("Node value '%s' is not supported.", var_export($entryPoint[$node], true)));
-					}
-				}
-			} elseif ($parameters) {
-				$node = $parameters[0];
-				if (isset($entryPoint[$node])) {
-					$parameters[0] = $entryPoint[$node];
-					return (string) (call_user_func_array('sprintf', $parameters)); // @phpstan-ignore-line
-
-				} elseif (isset($entryPoint[$this->configurator->placeholder])) {
-					return (string) (call_user_func_array('sprintf', array_merge([$entryPoint[$this->configurator->placeholder]], $parameters))); // @phpstan-ignore-line
-				}
-			}
-		} else {
+		if ($this->followings > $this->configurator->maxFollowings) {
 			throw new InvalidStateException(sprintf('Max. followings limit exceeded: %s', var_export($nodes, true)));
+		}
+
+		if ($entryPoint === null) {
+			$this->followings = 0;
+			$entryPoint = $this->data;
+		}
+
+		$node = array_shift($nodes);
+		if ($node !== null) {
+			if (isset($entryPoint[$node])) {
+				$value = $entryPoint[$node];
+				if (is_array($value)) {
+					return $this->getByNodes($nodes, $parameters, $value);
+
+				} elseif (is_string($value)) {
+					if (str_starts_with($value, $this->configurator->followSymbol)) {
+						$this->followings++;
+						$followNodes = explode($this->configurator->delimiter, substr($value, strlen($this->configurator->followSymbol)));
+						return $this->getByNodes($nodes ? array_merge($followNodes, $nodes) : $followNodes, $parameters, $this->data);
+					}
+
+					return $parameters
+						? $this->format($value, $parameters)
+						: $value;
+
+				} elseif (is_int($value) || is_float($value)) {
+					return $parameters
+						? $this->format($value, $parameters)
+						: (string) $value;
+
+				} else {
+					throw new InvalidNodeValueException(sprintf("Node value '%s' is not supported.", var_export($value, true)));
+				}
+			}
+		} elseif ($parameters) {
+			$key = $parameters[0];
+			if ((is_int($key) || is_string($key)) && isset($entryPoint[$key])) {
+				$parameters[0] = $entryPoint[$key];
+				return $this->format(array_shift($parameters), $parameters);
+
+			} elseif (isset($entryPoint[$this->configurator->placeholder])) {
+				return $this->format($entryPoint[$this->configurator->placeholder], $parameters);
+			}
 		}
 
 		$this->followings = 0;
 		return null;
+	}
+
+
+	/**
+	 * @param array<mixed> $parameters
+	 */
+	private function format(mixed $template, array $parameters): string
+	{
+		if (!is_string($template) && !is_int($template) && !is_float($template)) {
+			throw new InvalidNodeValueException(sprintf("Node value '%s' cannot be used as a format.", var_export($template, true)));
+		}
+
+		foreach ($parameters as $parameter) {
+			if ($parameter !== null && !is_scalar($parameter) && !$parameter instanceof \Stringable) {
+				throw new InvalidNodeValueException(sprintf("Unable to format '%s': parameter of type %s is not supported.", $template, get_debug_type($parameter)));
+			}
+		}
+
+		try {
+			return sprintf((string) $template, ...$parameters);
+		} catch (\ValueError | \ArgumentCountError $e) {
+			throw new InvalidNodeValueException(sprintf("Unable to format '%s': %s", $template, $e->getMessage()), previous: $e);
+		}
 	}
 }

@@ -22,13 +22,8 @@ class CharsetConverter
 		string $charsetTo = 'windows-1250',
 		bool $transliteration = true,
 	): string|array|false {
-		if (!in_array($charsetFrom, mb_list_encodings(), true)) {
-			throw new InvalidCharsetException("Invalid charset: $charsetFrom");
-		}
-
-		if (!in_array($charsetTo, mb_list_encodings(), true)) {
-			throw new InvalidCharsetException("Invalid charset: $charsetTo");
-		}
+		self::validateCharset($charsetFrom);
+		self::validateCharset($charsetTo);
 
 		if ($transliteration) {
 			$charsetTo = "{$charsetTo}//TRANSLIT";
@@ -38,11 +33,15 @@ class CharsetConverter
 			return array_map(fn($value) => iconv($charsetFrom, $charsetTo, (string) $value) ?: $value, $input);
 		}
 
-		$converted = iconv($charsetFrom, $charsetTo, $input);
-		if ($converted === false) {
-			return false;
-		}
+		return iconv($charsetFrom, $charsetTo, $input);
+	}
 
-		return $converted;
+
+	private static function validateCharset(string $charset): void
+	{
+		// validated by iconv itself, which performs the conversion (mbstring does not know e.g. windows-1250)
+		if ($charset === '' || @iconv($charset, $charset, '') === false) {
+			throw new InvalidCharsetException("Invalid charset: $charset");
+		}
 	}
 }

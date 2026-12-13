@@ -48,6 +48,7 @@ class TranslatorTest extends TestCase
 	{
 		@unlink($this->logDir . '/info.log');
 		@unlink($this->logDir . '/error.log');
+		@unlink($this->logDir . '/translations.log');
 
 		@rmdir($this->logDir);
 	}

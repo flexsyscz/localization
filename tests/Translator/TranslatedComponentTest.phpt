@@ -54,6 +54,7 @@ class TranslatedComponentTest extends TestCase
 	{
 		@unlink($this->logDir . '/info.log');
 		@unlink($this->logDir . '/error.log');
+		@unlink($this->logDir . '/translations.log');
 
 		@rmdir($this->logDir);
 	}
@@ -90,6 +91,9 @@ class TranslatedComponentTest extends TestCase
 
 			$this->translator->setLanguage(SupportedLanguages::Czech);
 			Assert::equal('Testovací zpráva z injektované komponenty.', $test->print());
+
+			Assert::same('!customNS.message', $test->ns('message'));
+			Assert::same('Testovací zpráva z injektované komponenty.', $test->translate('message', true));
 		}
 	}
 }

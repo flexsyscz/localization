@@ -17,7 +17,7 @@ class Repository
 	private const AppDirFlag = '%appDir%';
 
 	/** @var array<Dictionary[]> */
-	private array $map;
+	private array $map = [];
 
 
 	public function __construct(private readonly Configurator $configurator, private readonly Logger $logger)

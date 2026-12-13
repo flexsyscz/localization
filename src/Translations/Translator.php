@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Flexsyscz\Localization\Translations;
 
 use Flexsyscz\Localization\Exceptions\InvalidArgumentException;
-use Flexsyscz\Localization\Exceptions\InvalidConfigParameterException;
 use Flexsyscz\Localization\Exceptions\InvalidDictionaryException;
+use Nette\HtmlStringable;
 use Nette\Localization;
 use Nette\SmartObject;
 
@@ -37,7 +37,7 @@ class Translator implements Localization\Translator
 	)
 	{
 		$this->namespace = $this->configurator->defaultNamespace;
-		$this->language = $this->configurator->defaultLanguage->value;
+		$this->language = (string) $this->configurator->defaultLanguage->value;
 
 		$this->debugger = [];
 	}
@@ -45,13 +45,12 @@ class Translator implements Localization\Translator
 
 	public function setLanguage(SupportedLanguages $language, ?SupportedLanguages $fallback = null): self
 	{
-		$this->language = (string) $language->value;
 		$dictionary = $this->repository->getBy($this->namespace, $language);
 		if (!$dictionary) {
 			throw new InvalidDictionaryException(sprintf("Dictionary with language '%s' in namespace '%s' not found.", $language->value, $this->namespace));
 		}
 
-		$this->fallback = $fallback ? (string) $fallback->value : $this->language;
+		$this->fallback = $fallback && $fallback !== $language ? (string) $fallback->value : null;
 		$this->setDictionary($dictionary);
 
 		return $this;
@@ -79,13 +78,14 @@ class Translator implements Localization\Translator
 			throw new InvalidDictionaryException('Dictionary is not set.');
 		}
 
-		$translation = null;
-		if (is_string($message)) {
-			try {
-				if ($this->configurator->delimiter === '') {
-					throw new InvalidConfigParameterException('Delimiter must be non-empty string.');
-				}
+		if ($message instanceof HtmlStringable) {
+			return (string) $message;
+		}
 
+		$message = (string) $message;
+		$translation = null;
+		if ($message !== '') {
+			try {
 				$nodes = explode($this->configurator->delimiter, $message);
 				$forcedNsMask = '#^!#';
 				if (preg_match($forcedNsMask, current($nodes))) {
@@ -99,17 +99,17 @@ class Translator implements Localization\Translator
 					}
 				}
 				$translation = $this->dictionary->getByNodes($nodes, $parameters);
-				if (!$translation && $this->fallback) {
+				if ($translation === null && $this->fallback !== null) {
 					$dictionary = $this->repository->getBy($this->namespace, $this->configurator->defaultLanguage::tryFrom($this->fallback)); // @phpstan-ignore-line
 					if ($dictionary) {
 						$translation = $dictionary->getByNodes($nodes, $parameters);
-						if ($translation) {
+						if ($translation !== null) {
 							$this->logger->log(sprintf("Translation '%s' not found in primary dictionary '%s' but found in fallback dictionary '%s'", $message, $this->dictionary->filePath, $dictionary->filePath));
 						}
 					}
 				}
 
-				if (!$translation) {
+				if ($translation === null) {
 					$this->logger->log(sprintf("Translation '%s' not found in dictionary '%s'", $message, $this->dictionary->filePath));
 					$translation = $message;
 				}
@@ -139,7 +139,7 @@ class Translator implements Localization\Translator
 			];
 		}
 
-		return $translation ?? (string) $message;
+		return $translation ?? $message;
 	}
 
 
@@ -157,7 +157,7 @@ class Translator implements Localization\Translator
 
 	public function getDelimiter(): string
 	{
-		return $this->delimiter;
+		return $this->configurator->delimiter;
 	}
 
 

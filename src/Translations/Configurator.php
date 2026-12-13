@@ -13,6 +13,11 @@ final class Configurator
 	public const ImportSymbol = '+';
 
 
+	/**
+	 * @param non-empty-string $delimiter
+	 * @param non-empty-string $placeholder
+	 * @param non-empty-string $followSymbol
+	 */
 	public function __construct(
 		public readonly AppDirectory $appDirectory,
 		public readonly SupportedLanguages $defaultLanguage,

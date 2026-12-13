@@ -15,6 +15,7 @@ done
 
 - Jedna verze: `/opt/homebrew/opt/php@8.1/bin/php vendor/bin/tester -p /opt/homebrew/opt/php@8.1/bin/php tests -s`
 - PHPStan (level 9): `/opt/homebrew/opt/php@8.4/bin/php vendor/bin/phpstan analyse`
+- Coding standard: `/opt/homebrew/opt/php@8.4/bin/php vendor/bin/ecs check src --preset php81` (na PHP 8.1 php-cs-fixer padá na `iterator_to_array()`)
 - Composer spouštět přes PHP 8.1 (nejnižší podporovaná verze), aby se nenainstalovaly závislosti vyžadující vyšší PHP: `/opt/homebrew/opt/php@8.1/bin/php $(which composer) …`
 
 ## Struktura
@@ -43,11 +44,13 @@ Autoload je `classmap` (po přidání třídy spustit `composer dump-autoload`).
 ## Známé problémy prostředí
 
 - `nette/coding-standard` je abandoned (náhradou je `dresscode/dresscode`).
-- PHPStan 2.4 hlásí 3 chyby (dřívější 2.1.1 je nehlásil): `Dictionary.php:85-86` (parametr jako klíč pole může být `mixed`, souvisí s neošetřeným vstupem pro plurály) a `Translator.php:40` (`BackedEnum::$value` je `int|string`, ukládá se do `string`; řeší návrh „jazyk jako enum“).
+- ECS hlásí starší stylové prohřešky (`Nette/braces_position` u konstruktorů, v `Repository` i další). Zatím neopraveno.
+- Zbývající `@phpstan-ignore-line` (`Translator`, `TranslatorNamespace`, `Repository`) souvisí s ukládáním jazyka jako stringu a zmizí s přechodem na enum (krok 3).
 
 ## Rozhodnutí a stav práce
 
 <!-- Sem zapisovat dohodnutá rozhodnutí, plány a postup. Nejnovější nahoře, s datem. -->
 
+- 2026-12-13: Krok 2 (opravy bez změny API) hotov, regresní testy v `tests/Translator/EdgeCasesTest.phpt` a `tests/Utils/CharsetConverterTest.phpt`. Chování: chyby formátování (`sprintf`, nepodporované parametry) se logují a vrátí se klíč; `Html`/`HtmlStringable` zprávy se nepřekládají, vrací se beze změny; fallback stejný jako primární jazyk se ignoruje; `CharsetConverter` ověřuje kódování přes iconv. Zbývá krok 3 (bezstavový překlad, jazyk jako enum, chyby 2, 12, 14).
 - 2026-12-13: `flexsyscz/file-system` zvýšeno na `^2.2` (opravuje deprecation na PHP 8.4), `composer update` přes PHP 8.1 (mj. tester 2.7.0, phpstan 2.4.0). Testy procházejí na PHP 8.1–8.4.
 - 2026-12-13: Provedena analýza kódu (chyby + návrhy vylepšení). Navržené pořadí: 1) zprovoznit testy (aktualizace dev závislostí), 2) rychlé opravy s regresními testy, 3) bezstavový překlad + jazyk jako enum (pravděpodobně major verze 3.0), 4) DI extension, CLDR plurály, pojmenované parametry. Zatím nic neimplementováno.

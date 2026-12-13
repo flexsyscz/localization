@@ -1,0 +1,17 @@
+hello: Ahoj
+zero: "0"
+emptyString: ""
+emptySubtree: []
+list:
+	- první
+	- druhý
+numbered:
+	0: nula
+	1: jedna
+followDollar: $list.1
+percent: "Hotovo na 100 %% (%s)"
+nested:
+	plural:
+		?: "%s položek"
+onlyCzech: Jen česky
+two: "%s a %s"
