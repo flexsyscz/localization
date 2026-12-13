@@ -25,7 +25,7 @@ class Translator implements Localization\Translator
 	private const ForcedNamespaceSymbol = '!';
 
 	private string $namespace;
-	private SupportedLanguages $language;
+	private SupportedLanguages $currentLanguage;
 	private ?SupportedLanguages $fallback = null;
 
 	/** dictionary given by setDictionary(), it takes precedence over the repository for its namespace and language */
@@ -41,7 +41,7 @@ class Translator implements Localization\Translator
 		private readonly Logger $logger,
 	) {
 		$this->namespace = $this->configurator->defaultNamespace;
-		$this->language = $this->configurator->defaultLanguage;
+		$this->currentLanguage = $this->configurator->defaultLanguage;
 	}
 
 
@@ -76,7 +76,7 @@ class Translator implements Localization\Translator
 
 		$this->dictionary = $dictionary;
 		$this->namespace = $dictionary->namespace;
-		$this->language = $language;
+		$this->currentLanguage = $language;
 
 		return $this;
 	}
@@ -105,7 +105,7 @@ class Translator implements Localization\Translator
 		if (!$dictionary) {
 			throw new InvalidDictionaryException(sprintf(
 				"Dictionary with language '%s' in namespace '%s' not found.",
-				$this->language->value,
+				$this->currentLanguage->value,
 				$namespace,
 			));
 		}
@@ -123,7 +123,7 @@ class Translator implements Localization\Translator
 					} else {
 						$this->logger->log(sprintf(
 							"Dictionary with language '%s' in namespace '%s' not found.",
-							$this->language->value,
+							$this->currentLanguage->value,
 							$forcedNamespace,
 						));
 						$nodes = null;
@@ -156,13 +156,13 @@ class Translator implements Localization\Translator
 
 	public function getLanguage(): string
 	{
-		return (string) $this->language->value;
+		return (string) $this->currentLanguage->value;
 	}
 
 
 	public function getCurrentLanguage(): SupportedLanguages
 	{
-		return $this->language;
+		return $this->currentLanguage;
 	}
 
 
@@ -192,12 +192,12 @@ class Translator implements Localization\Translator
 		if (
 			$this->dictionary
 			&& $this->dictionary->namespace === $namespace
-			&& $this->dictionary->language === (string) $this->language->value
+			&& $this->dictionary->language === (string) $this->currentLanguage->value
 		) {
 			return $this->dictionary;
 		}
 
-		return $this->repository->getBy($namespace, $this->language);
+		return $this->repository->getBy($namespace, $this->currentLanguage);
 	}
 
 

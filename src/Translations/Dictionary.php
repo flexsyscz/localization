@@ -103,8 +103,13 @@ class Dictionary
 			throw new InvalidNodeValueException(sprintf("Node value '%s' cannot be used as a format.", var_export($template, true)));
 		}
 
+		$values = [];
 		foreach ($parameters as $parameter) {
-			if ($parameter !== null && !is_scalar($parameter) && !$parameter instanceof \Stringable) {
+			if ($parameter instanceof \Stringable) {
+				$values[] = (string) $parameter;
+			} elseif ($parameter === null || is_scalar($parameter)) {
+				$values[] = $parameter;
+			} else {
 				throw new InvalidNodeValueException(sprintf(
 					"Unable to format '%s': parameter of type %s is not supported.",
 					$template,
@@ -114,7 +119,7 @@ class Dictionary
 		}
 
 		try {
-			return sprintf((string) $template, ...$parameters);
+			return sprintf((string) $template, ...$values);
 		} catch (\ValueError|\ArgumentCountError $e) {
 			throw new InvalidNodeValueException(sprintf("Unable to format '%s': %s", $template, $e->getMessage()), previous: $e);
 		}
