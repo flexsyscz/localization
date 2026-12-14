@@ -1,6 +1,18 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+**Upgrade notes**
+
+- PHP is limited to 8.1 - 8.4 in `composer.json`, as the tests and CI already were.
+
+**Added**
+
+- License file.
+
+
 2.1 (2026-12-13)
 ----------------
 
