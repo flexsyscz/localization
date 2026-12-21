@@ -12,7 +12,6 @@ use Nette\SmartObject;
 /**
  * Translates messages in its namespace and language. A forced namespace (`!namespace.key`) and
  * TranslatorNamespace::translate() affect only the single translation, never the state of the translator.
- *
  * @property-read string $namespace
  * @property-read string $language
  * @property-read string $delimiter
